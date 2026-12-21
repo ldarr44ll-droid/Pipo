@@ -88,16 +88,19 @@ function advanceIfLegDone(r) {
 }
 
 function body(req) { return new Promise(ok => { let d = ''; req.on('data', c => { d += c; if (d.length > 1e5) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch (e) { ok({}); } }); }); }
-function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
+// CORS: la app Android (Capacitor) llama a la API desde otro origen (https://localhost).
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...CORS }); res.end(JSON.stringify(obj)); }
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (req.method === 'OPTIONS') { res.writeHead(204, { ...CORS, 'Access-Control-Max-Age': '86400' }); return res.end(); }
   if (u.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(CLIENT); }
   if (u.pathname === '/api/leaderboard') return json(res, 200, { leaderboard: leaderboard.slice(0, 50) });
   if (u.pathname === '/api/events') {
     const r = rooms.get((u.searchParams.get('room') || '').toUpperCase());
     if (!r) return json(res, 404, { error: 'Sala no encontrada' });
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', ...CORS });
     res.write('data: ' + JSON.stringify({ type: 'room', room: roomView(r) }) + '\n\n');
     r.clients.add(res); r.touched = Date.now();
     const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 25000);
