@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: pipo-multijugador
+    env: node
+    plan: free
+    buildCommand: echo listo
+    startCommand: node server.js
